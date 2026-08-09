@@ -43,8 +43,6 @@
 2. Entre ton **pseudo MangaCollec**
 3. Clique sur **"🔄 Synchroniser la collection"**
 4. Attends que la synchro se termine
-   - **Mode API (par défaut)** : synchro invisible, aucun onglet ouvert
-   - **Mode visible** : laisse la souris >5s sur le bouton → 👁 apparaît en rouge, synchro via onglets
 
 ### 2. Activer sur un site marchand
 
