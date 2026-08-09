@@ -3,7 +3,7 @@
 > Compare ta collection [MangaCollec](https://www.mangacollec.com) avec les sites de vente en ligne pour éviter d'acheter des mangas que tu possèdes déjà. 100% local, zéro tracking.
 
 ![Manga-Bridge](https://img.shields.io/badge/Chrome-Extension-orange)
-![Version](https://img.shields.io/badge/Version-1.0.4-green)
+![Version](https://img.shields.io/badge/Version-1.0.5-green)
 ![License](https://img.shields.io/badge/License-MIT-blue)
 ![Privacy](https://img.shields.io/badge/Privacy-100%25%20Local-brightgreen)
 
@@ -17,6 +17,7 @@
 - **📚 Base annexes** : ajoute manuellement des titres non présents sur MangaCollec
 - **💾 Sauvegarde/Restauration** : exporte et importe tes données en un clic
 - **🔒 100% local** : aucune donnée n'est envoyée à un serveur tiers
+- **🛡️ Permissions réduites** : aucun accès global à l'installation — les permissions sont demandées site par site
 
 ---
 
@@ -49,8 +50,11 @@
 1. Ouvre un site de vente de mangas
 2. Ouvre le popup Manga-Bridge
 3. Active le site avec le toggle **"Activer Manga-Bridge ici"**
+   - Chrome affiche un **mini-prompt** pour demander l'accès à ce site précis
    - L'extension ne charge son code **que sur les sites activés** (injection dynamique)
 4. Clique sur **"🎓 Configurer ce site"** pour apprendre à l'extension à reconnaître les cases manga
+   - L'auto-détection analyse la page et propose une configuration automatique
+   - Tu peux aussi configurer manuellement le site
 
 ### 3. Mode apprentissage
 
@@ -66,6 +70,15 @@
 
 Toutes les données sont stockées **localement** sur ton appareil via `chrome.storage.local`. Aucune donnée n'est envoyée à un serveur tiers.
 
+### Permissions de l'extension
+
+Manga-Bridge utilise une architecture **"zéro permission large"** :
+
+- **À l'installation** : l'extension ne demande **aucun accès global** aux sites web
+- **Site par site** : quand tu actives un site, Chrome affiche un mini-prompt pour demander l'accès à ce domaine précis
+- **Révocable** : tu peux retirer l'accès à tout moment depuis le popup ou `chrome://extensions`
+- **Stockage** : seul `chrome.storage.local` est utilisé (données isolées, jamais envoyées)
+
 👉 [Politique de confidentialité complète](https://frinox.github.io/manga-bridge/privacy.html)
 
 ---
@@ -75,9 +88,8 @@ Toutes les données sont stockées **localement** sur ton appareil via `chrome.s
 ```
 manga-bridge/
 ├── manifest.json              # Configuration de l'extension
-├── background.js              # Service worker
+├── background.js              # Service worker (orchestration, sync, permissions)
 ├── content/                   # Scripts injectés dans les pages
-│   ├── sentinel.js            # Script sentinelle (léger, sur tous les sites)
 │   ├── site-injector.js       # Orchestrateur : état global, init, observer
 │   ├── learn-ui.js            # Positionnement, candidats, auto-détection de base
 │   ├── learn-flow.js          # Flux d'apprentissage manuel (étapes, cleanup)
@@ -118,6 +130,8 @@ manga-bridge/
 - **MutationObserver** — Détection des changements DOM en temps réel
 - **Levenshtein** — Algorithme de similarité de texte pour le matching
 - **chrome.scripting.registerContentScripts** — Injection dynamique sur les sites activés uniquement
+- **chrome.permissions.request()** — Permissions dynamiques site par site (`optional_host_permissions`)
+- **activeTab** — Injection temporaire pour la configuration sans permission persistante
 
 ---
 
