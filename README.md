@@ -3,7 +3,7 @@
 > Compare ta collection [MangaCollec](https://www.mangacollec.com) avec les sites de vente en ligne pour éviter d'acheter des mangas que tu possèdes déjà. 100% local, zéro tracking.
 
 ![Manga-Bridge](https://img.shields.io/badge/Chrome-Extension-orange)
-![Version](https://img.shields.io/badge/Version-1.0.2-green)
+![Version](https://img.shields.io/badge/Version-1.0.4-green)
 ![License](https://img.shields.io/badge/License-MIT-blue)
 ![Privacy](https://img.shields.io/badge/Privacy-100%25%20Local-brightgreen)
 
@@ -12,6 +12,8 @@
 ## ✨ Fonctionnalités
 
 - **🔄 Synchronisation** de ta collection MangaCollec (mangas, tomes, éditeurs, genres)
+  - Mode **API caché** : synchro invisible en arrière-plan (par défaut)
+  - Mode **visible** : synchro via onglets (long-hover >5s sur le bouton)
 - **👁️ Détection en temps réel** des mangas que tu possèdes déjà sur n'importe quel site marchand
 - **🎓 Mode apprentissage** : configure l'extension pour de nouveaux sites en quelques clics
 - **📚 Base annexes** : ajoute manuellement des titres non présents sur MangaCollec
@@ -42,13 +44,16 @@
 1. Clique sur l'icône **Manga-Bridge** dans la barre d'outils Chrome
 2. Entre ton **pseudo MangaCollec**
 3. Clique sur **"🔄 Synchroniser la collection"**
-4. Attends que la synchro se termine (l'extension ouvre temporairement des onglets MangaCollec)
+4. Attends que la synchro se termine
+   - **Mode API (par défaut)** : synchro invisible, aucun onglet ouvert
+   - **Mode visible** : laisse la souris >5s sur le bouton → 👁 apparaît en rouge, synchro via onglets
 
 ### 2. Activer sur un site marchand
 
 1. Ouvre un site de vente de mangas
 2. Ouvre le popup Manga-Bridge
 3. Active le site avec le toggle **"Activer Manga-Bridge ici"**
+   - L'extension ne charge son code **que sur les sites activés** (injection dynamique)
 4. Clique sur **"🎓 Configurer ce site"** pour apprendre à l'extension à reconnaître les cases manga
 
 ### 3. Mode apprentissage
@@ -76,6 +81,7 @@ manga-bridge/
 ├── manifest.json              # Configuration de l'extension
 ├── background.js              # Service worker
 ├── content/                   # Scripts injectés dans les pages
+│   ├── sentinel.js            # Script sentinelle (léger, sur tous les sites)
 │   ├── site-injector.js       # Orchestrateur : état global, init, observer
 │   ├── learn-ui.js            # Positionnement, candidats, auto-détection de base
 │   ├── learn-flow.js          # Flux d'apprentissage manuel (étapes, cleanup)
@@ -115,6 +121,7 @@ manga-bridge/
 - **chrome.storage.local** — Stockage local isolé
 - **MutationObserver** — Détection des changements DOM en temps réel
 - **Levenshtein** — Algorithme de similarité de texte pour le matching
+- **chrome.scripting.registerContentScripts** — Injection dynamique sur les sites activés uniquement
 
 ---
 
