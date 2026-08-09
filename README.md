@@ -12,8 +12,6 @@
 ## ✨ Fonctionnalités
 
 - **🔄 Synchronisation** de ta collection MangaCollec (mangas, tomes, éditeurs, genres)
-  - Mode **API caché** : synchro invisible en arrière-plan (par défaut)
-  - Mode **visible** : synchro via onglets (long-hover >5s sur le bouton)
 - **👁️ Détection en temps réel** des mangas que tu possèdes déjà sur n'importe quel site marchand
 - **🎓 Mode apprentissage** : configure l'extension pour de nouveaux sites en quelques clics
 - **📚 Base annexes** : ajoute manuellement des titres non présents sur MangaCollec
