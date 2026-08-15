@@ -3,9 +3,10 @@
 > Compare ta collection [MangaCollec](https://www.mangacollec.com) avec les sites de vente en ligne pour éviter d'acheter des mangas que tu possèdes déjà. 100% local, zéro tracking.
 
 ![Manga-Bridge](https://img.shields.io/badge/Chrome-Extension-orange)
-![Version](https://img.shields.io/badge/Version-1.0.5-green)
+![Version](https://img.shields.io/badge/Version-1.0.7-green)
 ![License](https://img.shields.io/badge/License-MIT-blue)
 ![Privacy](https://img.shields.io/badge/Privacy-100%25%20Local-brightgreen)
+![Manifest](https://img.shields.io/badge/Manifest-V3-yellow)
 
 ---
 
@@ -18,6 +19,7 @@
 - **💾 Sauvegarde/Restauration** : exporte et importe tes données en un clic
 - **🔒 100% local** : aucune donnée n'est envoyée à un serveur tiers
 - **🛡️ Permissions réduites** : aucun accès global à l'installation — les permissions sont demandées site par site
+- **🔧 Mode Verbose** : logs détaillés pour le débogage (activable depuis les options)
 
 ---
 
@@ -43,6 +45,8 @@
 1. Clique sur l'icône **Manga-Bridge** dans la barre d'outils Chrome
 2. Entre ton **pseudo MangaCollec**
 3. Clique sur **"🔄 Synchroniser la collection"**
+   - Mode discret (par défaut) : synchro via l'API MangaCollec en arrière-plan
+   - Mode visible : maintiens la souris 5s sur le bouton pour basculer en fenêtres visibles
 4. Attends que la synchro se termine
 
 ### 2. Activer sur un site marchand
@@ -52,6 +56,7 @@
 3. Active le site avec le toggle **"Activer Manga-Bridge ici"**
    - Chrome affiche un **mini-prompt** pour demander l'accès à ce site précis
    - L'extension ne charge son code **que sur les sites activés** (injection dynamique)
+   - Le panneau apparaît/disparaît **instantanément** sans recharger la page
 4. Clique sur **"🎓 Configurer ce site"** pour apprendre à l'extension à reconnaître les cases manga
    - L'auto-détection analyse la page et propose une configuration automatique
    - Tu peux aussi configurer manuellement le site
@@ -64,9 +69,16 @@
 4. Sélectionne le **sélecteur de titre** dans la liste des sous-éléments
 5. Valide et l'extension se souvient de la configuration
 
+### 4. Mode Verbose (débogage)
+
+1. Ouvre les **Options** de l'extension
+2. Onglet **Général** → section **Aide** → active **Mode Verbose**
+3. Ouvre la console Chrome (**F12**) et filtre par `[MB]`
+4. Tu verras les logs détaillés : matching par carte, durée de synchro, MutationObserver, etc.
+
 ---
 
-## 🔒 Confidentialité
+## 🔒 Confidentialité & Sécurité
 
 Toutes les données sont stockées **localement** sur ton appareil via `chrome.storage.local`. Aucune donnée n'est envoyée à un serveur tiers.
 
@@ -78,8 +90,26 @@ Manga-Bridge utilise une architecture **"zéro permission large"** :
 - **Site par site** : quand tu actives un site, Chrome affiche un mini-prompt pour demander l'accès à ce domaine précis
 - **Révocable** : tu peux retirer l'accès à tout moment depuis le popup ou `chrome://extensions`
 - **Stockage** : seul `chrome.storage.local` est utilisé (données isolées, jamais envoyées)
+- **Validation des messages** : tous les listeners `chrome.runtime.onMessage` vérifient l'identité de l'émetteur (`sender.id`)
+- **Protection contre les clics synthétiques** : les boutons de l'UI injectée vérifient `e.isTrusted`
 
 👉 [Politique de confidentialité complète](https://frinox.github.io/manga-bridge/privacy.html)
+
+---
+
+## 🏗️ Architecture
+
+### Injection dynamique
+
+L'extension ne charge son code **que sur les sites explicitement activés** par l'utilisateur. Un script sentinelle minimal tourne sur tous les sites pour répondre aux requêtes du popup, mais le bundle complet n'est injecté que sur demande.
+
+### Parcours DOM sécurisé
+
+L'auto-détection utilise **TreeWalker** avec une limite d'éléments (`MB_MAX_DESCENDANTS_PER_CARD = 2000`, `MB_MAX_PAGE_ELEMENTS = 15000`) pour protéger les pages très lourdes (grosses grilles produits, DOM profond) contre les ralentissements.
+
+### Logging conditionnel
+
+Le système `MBLog` est silencieux par défaut et activable via le **Mode Verbose**. Les `console.error` restent toujours actifs pour le suivi des erreurs.
 
 ---
 
@@ -87,7 +117,7 @@ Manga-Bridge utilise une architecture **"zéro permission large"** :
 
 ```
 manga-bridge/
-├── manifest.json              # Configuration de l'extension
+├── manifest.json              # Configuration de l'extension (Manifest V3)
 ├── background.js              # Service worker (orchestration, sync, permissions)
 ├── content/                   # Scripts injectés dans les pages
 │   ├── site-injector.js       # Orchestrateur : état global, init, observer
@@ -99,7 +129,7 @@ manga-bridge/
 │   ├── correction-menu.js     # Menu de correction (recherche, alias, ignore)
 │   ├── matcher.js             # Moteur de matching (wrapper)
 │   ├── mangacollec-bridge.js  # Bridge vers MangaCollec
-│   ├── mangacollec-inject.js  # Injection sur MangaCollec
+│   ├── mangacollec-inject.js  # Injection sur MangaCollec (main world)
 │   ├── mangacollec-series-genre-capture.js  # Capture des genres
 │   └── site-injector.css      # Styles injectés
 ├── popup/                     # Popup de l'extension
@@ -111,9 +141,11 @@ manga-bridge/
 │   ├── options.css
 │   └── options.js
 ├── shared/                    # Utilitaires partagés
-│   ├── matching-utils.js      # Algorithme de matching (TextProcessor, MBMatching)
+│   ├── logger.js              # Système de logging conditionnel (MBLog)
+│   ├── matching-utils.js      # Matching + TreeWalker limité (MBUtils)
 │   ├── storage.js             # Couche de stockage
-│   └── mascot.js              # Mascotte de l'extension
+│   ├── mascot.js              # Mascotte SVG (construction DOM native)
+│   └── ui-utils.js            # Utilitaires UI partagés (dédoublonnés)
 └── icons/                     # Icônes de l'extension
     ├── icon16.png
     ├── icon48.png
@@ -128,10 +160,38 @@ manga-bridge/
 - **JavaScript vanilla** — Pas de dépendances externes
 - **chrome.storage.local** — Stockage local isolé
 - **MutationObserver** — Détection des changements DOM en temps réel
+- **TreeWalker** — Parcours DOM limité et performant (remplace `querySelectorAll('*')`)
 - **Levenshtein** — Algorithme de similarité de texte pour le matching
 - **chrome.scripting.registerContentScripts** — Injection dynamique sur les sites activés uniquement
 - **chrome.permissions.request()** — Permissions dynamiques site par site (`optional_host_permissions`)
 - **activeTab** — Injection temporaire pour la configuration sans permission persistante
+- **createElementNS** — Construction DOM native pour le SVG (pas de `innerHTML`)
+
+---
+
+## 📋 Changelog
+
+### v1.0.7 (2026-08-15)
+
+**Sécurité & robustesse :**
+- Validation de l'émetteur sur tous les listeners `chrome.runtime.onMessage` (`sender.id`)
+- Protection contre les clics synthétiques (`e.isTrusted`) dans le panneau de contrôle
+- `clearTimeout` des timeouts de synchro pour éviter les verrous fantômes
+- Symétrie des erreurs réseau pour publishers/kinds dans `mangacollec-inject.js`
+
+**Performance :**
+- Remplacement de `querySelectorAll('*')` par **TreeWalker limité** (2000/card, 15000/page)
+- Protection contre les ralentissements sur les pages très lourdes
+
+**Débogage :**
+- Nouveau système de **logging conditionnel** (`MBLog`)
+- **Mode Verbose** activable depuis les options (Général → Aide)
+- Logs de durée pour chaque étape de synchro
+
+**Qualité du code :**
+- Construction DOM native pour le SVG de la mascotte (pas de `innerHTML`)
+- Dédoublonnage des fonctions UI dans `shared/ui-utils.js`
+- Activation/désactivation immédiate du site via message direct (pas de rechargement)
 
 ---
 
@@ -147,6 +207,7 @@ Si tu rencontres un problème, ouvre une [Issue](https://github.com/frinox/manga
 - Le site concerné
 - Une description du problème
 - Des captures d'écran si possible
+- Activer le **Mode Verbose** et inclure les logs `[MB]` de la console F12
 
 ---
 
