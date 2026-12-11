@@ -3,7 +3,7 @@
 > Compare ta collection [MangaCollec](https://www.mangacollec.com) avec les sites de vente en ligne pour éviter d'acheter des mangas que tu possèdes déjà. 100% local, zéro tracking.
 
 ![Manga-Bridge](https://img.shields.io/badge/Chrome-Extension-orange)
-![Version](https://img.shields.io/badge/Version-1.0.7-green)
+![Version](https://img.shields.io/badge/Version-1.0.8-green)
 ![License](https://img.shields.io/badge/License-MIT-blue)
 ![Privacy](https://img.shields.io/badge/Privacy-100%25%20Local-brightgreen)
 ![Manifest](https://img.shields.io/badge/Manifest-V3-yellow)
@@ -18,7 +18,7 @@
 - **📚 Base annexes** : ajoute manuellement des titres non présents sur MangaCollec
 - **💾 Sauvegarde/Restauration** : exporte et importe tes données en un clic
 - **🔒 100% local** : aucune donnée n'est envoyée à un serveur tiers
-- **🛡️ Permissions réduites** : aucun accès global à l'installation — les permissions sont demandées site par site
+- **🛡️ Permissions réduites** : aucun accès global à l'installation — seul MangaCollec est autorisé d'office, les autres sites sont demandés un par un
 - **🔧 Mode Verbose** : logs détaillés pour le débogage (activable depuis les options)
 
 ---
@@ -45,8 +45,9 @@
 1. Clique sur l'icône **Manga-Bridge** dans la barre d'outils Chrome
 2. Entre ton **pseudo MangaCollec**
 3. Clique sur **"🔄 Synchroniser la collection"**
-   - Mode discret (par défaut) : synchro via l'API MangaCollec en arrière-plan
+   - Mode discret (par défaut) : synchro via l'API MangaCollec en arrière-plan. Un onglet MangaCollec s'ouvre brièvement (non actif) pour récupérer le jeton de session de la page, puis se ferme tout seul
    - Mode visible : maintiens la souris 5s sur le bouton pour basculer en fenêtres visibles
+   - Repli automatique : si le jeton reste introuvable, la synchro bascule d'elle-même en mode visible
 4. Attends que la synchro se termine
 
 ### 2. Activer sur un site marchand
@@ -86,10 +87,10 @@ Toutes les données sont stockées **localement** sur ton appareil via `chrome.s
 
 Manga-Bridge utilise une architecture **"zéro permission large"** :
 
-- **À l'installation** : l'extension ne demande **aucun accès global** aux sites web
+- **À l'installation** : l'extension n'a accès qu'à `www.mangacollec.com` et `api.mangacollec.com` (nécessaire à la synchro) — **aucun accès global** aux sites web
 - **Site par site** : quand tu actives un site, Chrome affiche un mini-prompt pour demander l'accès à ce domaine précis
 - **Révocable** : tu peux retirer l'accès à tout moment depuis le popup ou `chrome://extensions`
-- **Stockage** : seul `chrome.storage.local` est utilisé (données isolées, jamais envoyées)
+- **Stockage** : `chrome.storage.local` pour tes données (isolées, jamais envoyées) et `chrome.storage.session` pour le jeton de session MangaCollec (en mémoire uniquement, vidé à la fermeture du navigateur, jamais écrit sur disque)
 - **Validation des messages** : tous les listeners `chrome.runtime.onMessage` vérifient l'identité de l'émetteur (`sender.id`)
 - **Protection contre les clics synthétiques** : les boutons de l'UI injectée vérifient `e.isTrusted`
 
@@ -102,6 +103,15 @@ Manga-Bridge utilise une architecture **"zéro permission large"** :
 ### Injection dynamique
 
 L'extension ne charge son code **que sur les sites explicitement activés** par l'utilisateur. Un script sentinelle minimal tourne sur tous les sites pour répondre aux requêtes du popup, mais le bundle complet n'est injecté que sur demande.
+
+### Synchronisation et jeton de session
+
+MangaCollec protège désormais son API par un challenge anti-bot : le jeton d'accès n'apparaît plus dans le HTML de la page. L'extension ne résout pas ce challenge, elle laisse la page le faire :
+
+1. `mangacollec-inject.js` (main world) lit l'en-tête `Authorization: Bearer …` des requêtes que la page envoie à `api.mangacollec.com` (`fetch` et `XMLHttpRequest`)
+2. `mangacollec-bridge.js` relaie le jeton au service worker, qui vérifie l'origine du message et le format du jeton
+3. Le jeton est gardé dans `chrome.storage.session` (mémoire de session) et jeté puis recapturé si l'API répond 401/403
+4. Sans jeton en cache, un onglet MangaCollec non actif est ouvert le temps de le capturer ; en cas d'échec, la synchro retombe sur le mode visible
 
 ### Parcours DOM sécurisé
 
@@ -128,8 +138,8 @@ manga-bridge/
 │   ├── control-panel.js       # Panneau de contrôle, sync, import
 │   ├── correction-menu.js     # Menu de correction (recherche, alias, ignore)
 │   ├── matcher.js             # Moteur de matching (wrapper)
-│   ├── mangacollec-bridge.js  # Bridge vers MangaCollec
-│   ├── mangacollec-inject.js  # Injection sur MangaCollec (main world)
+│   ├── mangacollec-bridge.js  # Bridge vers MangaCollec (données de synchro, relais du jeton)
+│   ├── mangacollec-inject.js  # Interception fetch/XHR et capture du jeton (main world)
 │   ├── mangacollec-series-genre-capture.js  # Capture des genres
 │   └── site-injector.css      # Styles injectés
 ├── popup/                     # Popup de l'extension
@@ -164,12 +174,27 @@ manga-bridge/
 - **Levenshtein** — Algorithme de similarité de texte pour le matching
 - **chrome.scripting.registerContentScripts** — Injection dynamique sur les sites activés uniquement
 - **chrome.permissions.request()** — Permissions dynamiques site par site (`optional_host_permissions`)
+- **host_permissions** — Limitées à `www.mangacollec.com` et `api.mangacollec.com`
+- **chrome.storage.session** — Jeton de session MangaCollec, en mémoire uniquement
 - **activeTab** — Injection temporaire pour la configuration sans permission persistante
 - **createElementNS** — Construction DOM native pour le SVG (pas de `innerHTML`)
 
 ---
 
 ## 📋 Changelog
+
+### v1.0.8 (2026-12-11)
+
+**Synchronisation :**
+- Synchro de nouveau fonctionnelle après l'arrivée du challenge anti-bot de MangaCollec : le jeton n'étant plus dans le HTML, il est capturé dans l'en-tête `Authorization` des requêtes de la page (`fetch` et `XMLHttpRequest`)
+- Jeton conservé en mémoire de session uniquement (`chrome.storage.session`) et recapturé automatiquement s'il expire (401/403)
+- Ajout de `host_permissions` pour `www.mangacollec.com` et `api.mangacollec.com` : les requêtes du service worker vers ces domaines en dépendent
+- Repli automatique sur la synchro par onglets visibles si le jeton est introuvable
+- Interception de la collection plus robuste : version d'API tolérée (`/v2/`, `/v3/`…), prise en charge de `XMLHttpRequest`, erreurs HTTP signalées, plus limitée au premier appel intercepté
+
+**Débogage :**
+- Bannière d'erreur de synchro plus précise (appel jamais vu, erreur HTTP, format de réponse inattendu)
+- URLs d'API vues par la page et forme de la réponse mémorisées (`mbDebugApiUrls`, `mbDebugCollection`) pour diagnostiquer un futur changement côté MangaCollec
 
 ### v1.0.7 (2026-08-15)
 
