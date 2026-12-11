@@ -186,15 +186,13 @@ manga-bridge/
 ### v1.0.8 (2026-12-11)
 
 **Synchronisation :**
-- Synchro de nouveau fonctionnelle après l'arrivée du challenge anti-bot de MangaCollec : le jeton n'étant plus dans le HTML, il est capturé dans l'en-tête `Authorization` des requêtes de la page (`fetch` et `XMLHttpRequest`)
-- Jeton conservé en mémoire de session uniquement (`chrome.storage.session`) et recapturé automatiquement s'il expire (401/403)
-- Ajout de `host_permissions` pour `www.mangacollec.com` et `api.mangacollec.com` : les requêtes du service worker vers ces domaines en dépendent
+- Synchro de nouveau fonctionnelle après le passage de MangaCollec à un challenge anti-bot : le jeton d'API est désormais capturé côté page et conservé en mémoire de session uniquement
+- Ajout de `host_permissions` limitées à `www.mangacollec.com` et `api.mangacollec.com`
 - Repli automatique sur la synchro par onglets visibles si le jeton est introuvable
-- Interception de la collection plus robuste : version d'API tolérée (`/v2/`, `/v3/`…), prise en charge de `XMLHttpRequest`, erreurs HTTP signalées, plus limitée au premier appel intercepté
+- Interception de la collection plus robuste (version d'API, `XMLHttpRequest`, erreurs HTTP)
 
 **Débogage :**
-- Bannière d'erreur de synchro plus précise (appel jamais vu, erreur HTTP, format de réponse inattendu)
-- URLs d'API vues par la page et forme de la réponse mémorisées (`mbDebugApiUrls`, `mbDebugCollection`) pour diagnostiquer un futur changement côté MangaCollec
+- Messages d'erreur de synchro plus précis
 
 ### v1.0.7 (2026-08-15)
 
